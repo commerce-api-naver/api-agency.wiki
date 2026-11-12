@@ -4,9 +4,10 @@
 # 목차
 | [1. N배송 SKU](#n배송-sku) | [2. SKU 관리](#sku-관리) | [3. SKU – 상품 연결](#sku--상품-연결-출고수량-설정) | [4. 부록](#부록) |
 | --- | --- | --- | --- |
-| [처리 흐름](#처리-흐름) | [SKU 등록](#sku-등록) | [SKU 연결 상품 등록/수정](#sku-연결-상품-등록수정) | [스마트스토어센터 인터페이스 구성](#스마트스토어센터-인터페이스-구성) |
-| | [SKU 수정](#sku-수정) | [SKU 연결 상품 삭제](#sku-연결-상품-삭제) | [리소스](#리소스) |
-| | [SKU 조회](#sku-조회) | [출고수량의 이해](#출고수량의-이해) | |
+| [처리 흐름](#처리-흐름) | [SKU 등록](#sku-등록) | [SKU 연결 상품 등록/수정](#sku-연결-상품-등록수정) | [출고수량의 이해](#출고수량의-이해) |
+| | [SKU 수정](#sku-수정) | [SKU 연결 상품 삭제](#sku-연결-상품-삭제) | [스마트스토어센터 인터페이스 구성](#스마트스토어센터-인터페이스-구성) |
+| | [SKU 조회](#sku-조회) | [추가상품 SKU 연결 제어](#추가상품-sku-연결-제어) | [리소스](#리소스) |
+| | | [SKU 연결 조회](#sku-연결-조회) | |
 
 # N배송 <abbr title="Stock Keeping Unit; 재고 관리 단위">SKU</abbr>
 <p>N배송 풀필먼트형 서비스를 이용하면 판매 상품의 재고를 NFA 물류사 지정 물류센터에 입고하여 보관하고 주문이 발생하면 사전에 설정한 수량으로 출고합니다. 이때 개별 상품 재고의 취급 단위를 '<abbr title="Stock Keeping Unit; 재고 관리 단위">SKU</abbr>'라 칭합니다.<br>
@@ -15,7 +16,7 @@
 
 ## 처리 흐름
 ```mermaid
-graph TD;
+graph LR;
     A((SKU 생성)) --> B[/SKU 정보 입력/];
     B --> C[스마트스토어 상품 연결];
     B -.->|자동 처리| D[NFA 물류사 SKU 수신];
@@ -26,7 +27,7 @@ graph TD;
 
 # SKU 관리
 ## SKU 등록
-- 사용 API: 네이버 SKU 등록 (`POST /v1/logistics/products/sellers/me/skus`)
+- 사용 API: 네이버 SKU 등록 (`POST /v3/logistics/products/sellers/me/skus`)
 
 <p>이 API는 새 SKU를 만듭니다.</p>
 <p>새 SKU에는 모든 정보를 정확하게 입력해야 합니다.<br>입력 내용이 불완전하거나 실제와 다른 경우 물류사 물류센터 작업에서의 입고 지연이 발생할 수 있습니다.</p>
@@ -43,6 +44,13 @@ graph TD;
 | pieceHeight | Numeric | **SKU 높이 (필수)** | 단위: 센티미터(cm)<br>소수점: 최대 2자리까지 |
 | pieceWeight | Numeric | **SKU 중량 (필수)** | 단위: 킬로그램(kg)<br>소수점: 최대 5자리까지 |
 | nsType | String | **SKU 유형 (필수)**<br>대상 SKU의 본품/사은품 구분. | _열거형 값_<ul><li>"MAIN": 본품</li><li>"FREEBIE": 사은품</li></ul> |
+| collectRequired | Boolean | **SKU 수거 필요 여부 (필수)**<br>교환/반품 클레임에서 대상 SKU의 자동 수거 필요 여부. | <ul><li>_true_: 수거 필요</li><li>_false_: 수거 불필요</li></ul> |
+| defectiveInventoryTreatmentType | String | **SKU 하자 재고 처리 방식 (필수)** | _열거형 값<sub>Enumerated type</sub>_<ul><li>"RETURN": 반출</li><li>"DISPOSAL": 폐기</li></ul> |
+| refurbish | Boolean | **SKU 리퍼브 설정 여부 (필수)** | <ul><li>_true_: 리퍼브(등급화) 설정</li><li>_false_: 리퍼브(등급화) 미설정</li></ul> |
+| inspectionType | String | **SKU 검품 방식 (필수)** | _열거형 값<sub>Enumerated type</sub>_<ul><li>"GENERAL": 일반 유형</li><li>"FASHION": 패션/패브릭 전문 유형</li></ul> |
+| normalInventoryTreatmentType | String | **SKU 정상 재고 처리 방식 (필수)** | _열거형 값<sub>Enumerated type</sub>_<ul><li>"RESELL": 재판매</li><li>"RETURN": 반출</li><li>"DISPOSAL": 폐기</li></ul> |
+| reconditionTreatmentType | String | **SKU 박스 재포장 처리 방식 (필수)** | _열거형 값<sub>Enumerated type</sub>_<ul><li>"NONE": 사용 안 함</li><li>"GENERAL": 일반 박스 사용</li></ul> |
+| originalPackagingShipment | Boolean | **SKU 원포장 출고 여부 (필수)** | <ul><li>_true_: 원포장 출고 설정</li><li>_false_: 원포장 출고 미설정</li></ul> |
 
 #### JSON 예시
 ```json
@@ -57,7 +65,14 @@ graph TD;
         "pieceLength": 12.8,
         "pieceHeight": 10,
         "pieceWeight": 8.36015,
-        "nsType": "MAIN"
+        "nsType": "MAIN",
+        "collectRequired": true,
+        "defectiveInventoryTreatmentType": "RETURN",
+        "refurbish": true,
+        "inspectionType": "GENERAL",
+        "normalInventoryTreatmentType": "RESELL",
+        "reconditionTreatmentType": "NONE",
+        "originalPackagingShipment": true
     }
 }
 ```
@@ -91,7 +106,7 @@ graph TD;
 2) <code>originProduct.detailAttribute.optionInfo.optionStandards[n].skuYn</code> 필드</sub></p>
 
 ## SKU 수정
-- 사용 API: 네이버 SKU 수정 (`PUT /v1/logistics/products/sellers/me/skus/{nsId}`)
+- 사용 API: 네이버 SKU 수정 (`PUT /v3/logistics/products/sellers/me/skus/{nsId}`)
 
 > [!NOTE]
 > #### 물류사 연동 완료 이전까지만 수정이 가능합니다.
@@ -107,7 +122,7 @@ graph TD;
 | ... | ... | _([SKU 등록](#sku-등록) 내용과 동일한 스킴 생략)_ | ... |
 
 ## SKU 조회
-- 사용 API: SKU 조회 (`GET /v1/logistics/products/sellers/me/skus/{nsId}`)
+- 사용 API: SKU 조회 (`GET /v2/logistics/products/sellers/me/skus/{nsId}`)
 
 <p>이 API를 사용하면 네이버 시스템에 저장된 SKU 정보를 조회할 수 있습니다.</p>
 <p>SKU는 판매자가 스마트스토어센터 등 여러 채널에서 직접 수정할 수 있습니다. NFA 물류사 역시 입고 검수 중 SKU 정보를 정정할 수 있습니다.<br>
@@ -137,6 +152,13 @@ graph TD;
     "pieceHeight": 10,
     "pieceWeight": 8.36015,
     "nsType": "MAIN",
+    "collectRequired": true,
+    "defectiveInventoryTreatmentType": "RETURN",
+    "refurbish": true,
+    "inspectionType": "GENERAL",
+    "normalInventoryTreatmentType": "RESELL",
+    "reconditionTreatmentType": "NONE",
+    "originalPackagingShipment": true,
     "linkedAlliances": [
         {
             "allianceId": "CJ",
@@ -202,6 +224,96 @@ graph TD;
 | channelProductId | String | **채널상품번호 (필수)**<br>연결하려는 판매 상품 단위의 채널상품번호 입력. |
 | optionId | String | **옵션ID**<br>조합형/표준형 옵션 조합에 한정한 SKU 연결 시 대상 옵션 조합의 옵션ID 입력. |
 
+## 추가상품 SKU 연결 제어
+**스마트스토어 추가상품**은 상품 구매를 조건으로 다른 상품을 함께 구매할 수 있도록 하여 상품 판매 기회를 넓힐 수 있는 기능입니다.<br>
+
+추가상품은 본 상품을 비롯한 다른 상품(원상품)과 상품명, 재고 수량 등을 독립적으로 관리합니다.<br>
+추가상품은 항상 본 상품과 함께 구매가 가능하며 주문 클레임 과정에서는 (1)본 상품과 추가상품을 함께 또는 (2)추가상품만 클레임 요청할 수 있습니다.
+
+추가상품 – SKU 간 연결은 판매 상품 단위 연결과 별개로 운용하며 이에 따라 전용 API를 이용합니다.
+
+### 추가상품에서의 SKU 설정
+추가상품은 논리 구조상 그룹상품<sub>(그룹상품 유형)</sub> 또는 원상품<sub>(일반상품 유형)</sub> 하위에 속합니다.<br>
+개별 추가상품의 SKU 설정은 그룹상품/원상품 단위 API 호출로 제어가 가능합니다.
+
+- 그룹상품 유형: `groupProduct.supplementProductInfo` 필드
+    - 사용 API: 그룹상품 등록, 그룹상품 전환, 그룹상품 조회, 그룹상품 수정
+- 일반상품 유형: `originProduct.detailAttribute.supplementProductInfo` 필드
+    - 사용 API: 상품 등록, 채널 상품 조회, 채널 상품 수정, 원상품 조회, 원상품 수정
+
+#### SKU 연결 상태 표현
+추가상품의 SKU 연결 상태는 `skuStatusType` 필드로 표현합니다.
+| 필드 값 | 설명 |
+| --- | --- |
+| "LATER" | **나중에 설정 (기본값)**<br>아직 SKU 연결 여부를 결정짓지 않은 상태입니다. |
+| "REQUEST" | **SKU 생성 요청**<br>SKU를 연결한 적이 없는 추가상품에 새 SKU 생성을 요청한 상태입니다. |
+| "DISABLED" | **연동 안 함**<br>SKU 연동과 풀필먼트 재고연동을 비활성화 한 상태입니다. (판매자 입력 재고 수량 사용) |
+| "COMPLETE" | **SKU 연동됨**<br>대상 추가상품에 SKU가 생성되어 연결된 상태입니다. |
+
+#### 조건별 SKU 연결 가능 여부 및 재고 연동
+상품 유형별 풀필먼트 설정<sup>*</sup>에 따라 (1)추가상품 SKU 연결 가능 여부와 (2)추가상품 재고 연동 방법이 다르게 동작합니다.
+
+- **그룹상품**<br>
+판매옵션 조합별 풀필먼트 설정<sup>*</sup>이 모두 동일해야합니다.
+    | 판매옵션 조합별<br>풀필먼트 설정<sup>*</sup> | 추가상품 SKU 연결 | 추가상품 재고 연동 |
+    | --- | :---: | :---: |
+    | 모두 '설정함' | 가능 | 풀필먼트 재고연동 |
+    | 모두 '설정 안 함' | 가능 | 판매자 직접 입력 |
+    | 각기 다른 설정 | 불가능 | 판매자 직접 입력 |
+
+- **일반상품**
+    | 풀필먼트 설정<sup>*</sup> | 추가상품 SKU 연결 | 추가상품 재고 연동 |
+    | --- | :---: | :---: |
+    | 설정함 | 가능 | 풀필먼트 재고연동 |
+    | 설정 안 함 | 가능 | 판매자 직접 입력 |
+
+<sup>* `logisticsCompanyId` 필드</sup>
+
+### 추가상품 SKU 등록/수정
+- 사용 API:
+    - 등록: `POST /v1/logistics/products/sellers/me/skus/{nsId}/supplement-product-mappings`
+    - 수정: `PATCH /v1/logistics/products/sellers/me/skus/{nsId}/supplement-product-mappings`
+
+이 API는 대상 SKU에 추가상품을 연결하고 주문당 출고수량을 설정합니다.<br>
+SKU 등록/수정 전 대상 추가상품은 [추가상품 '미사용'(usable: _false_)] 상태이며 [SKU 연결 상태 '연동 안 함'(skuStatusType: "DISABLED")] 상태이어야만 합니다.
+
+1개 추가상품은 최대 20개의 SKU 단위를 연결할 수 있습니다.<br>
+1회 API 요청당 최대 200개의 추가상품 단위를 요청할 수 있습니다.
+
+| 필드 이름 | 데이터 타입 | 설명 |
+| --- | --- | --- |
+| supplementProductId | String | **추가상품 ID (필수)**<br>연결하려는 추가상품 단위의 식별자(ID) 입력.<br>_(등록 후 수정 불가)_ |
+| pickingQuantityPerOrder | Integer | **주문당 출고수량 (필수)**<br>구매 수량 1개당 대상 재고 단위의 출고수량 입력. |
+
+> [!NOTE]
+> #### 출고수량 설정에 유의하세요.
+> 주문당 출고수량은 개별 추가상품 주문건 구매 수량 1개에 대한 출고수량을 기준으로 합니다.<br>
+> 추가상품 주문은 본 상품 주문과 분리된 별도 상품주문번호로 생성됨을 유의하세요.
+
+### 추가상품 SKU 삭제
+- 사용 API:
+    - 삭제: `DELETE /v1/logistics/products/sellers/me/skus/{nsId}/supplement-product-mappings`
+
+이 API는 대상 SKU에 특정 추가상품 연결을 해제하고 설정된 주문당 출고수량을 삭제합니다.<br>
+SKU 삭제 전 대상 추가상품은 [추가상품 '미사용'(usable: _false_)] 상태이며 [SKU 연결 상태 '연동 안 함'(skuStatusType: "DISABLED")] 상태이어야만 합니다.<br>
+연결 해제와 삭제는 바로 적용되며 되돌이킬 수 없습니다.
+
+1회 API 요청당 최대 200개의 추가상품 단위를 요청할 수 있습니다.
+
+| 필드 이름 | 데이터 타입 | 설명 |
+| --- | --- | --- |
+| supplementProductId | String | **추가상품 ID (필수)**<br>연결하려는 추가상품 단위의 식별자(ID) 입력. |
+
+## SKU 연결 조회
+N배송에서는 [판매 상품(원상품)] 단위와 [추가상품] 단위의 SKU 연결 정보를 독립적으로 운용합니다.<br>
+특정 SKU에 대한 전체 연결 정보를 구성하려면 아래 API를 모두 호출하여 확인해야 합니다.
+- 판매 상품 단위: SKU 연결 상품 조회 (`GET /v1/logistics/products/sellers/me/skus/{nsId}/product-mappings`)
+- 추가상품 단위: 추가상품 SKU 조회 (`GET /v1/logistics/products/sellers/me/skus/{nsId}/supplement-product-mappings`)
+
+<img width="480" alt="스마트스토어센터 사용자 스크린샷; 대상 SKU에 연결상품을 표시하는 화면에서 상품과 추가상품이 각각 분리된 별도 탭으로 구성되어있다." src="https://github.com/user-attachments/assets/a646d13d-e532-4ada-8cec-de8e35cd91c0"><br>
+_참고: 스마트스토어센터에서는 각 단위를 개별 영역으로 구성하여 서비스를 제공합니다._
+
+# 부록
 ## 출고수량의 이해
 <p>스마트스토어 판매 상품(원상품) 단위와 SKU 단위는 항상 1:1 관계가 아닙니다.<br>
 주문 발생에 따른 실제 출고수량은 (1)주문 수량과 (2)설정한 N배송 SKU 수량 – 에 따라 결정됨을 고려하시기 바랍니다.</p>
@@ -230,10 +342,9 @@ graph TD;
     </tr>
 </table>
 
-# 부록
 ## 스마트스토어센터 인터페이스 구성
 네이버 스마트스토어센터에서는 아래 인터페이스로 제공하고 있습니다.
-- [스마트스토어센터 > N배송 관리 > N배송 재고관리](https://alpha.sell.smartstore.naver.com/#/logistics/sku-management/information)<br>
+- [스마트스토어센터 > N배송 관리 > N배송 재고관리](https://sell.smartstore.naver.com/#/logistics/sku-management/information)<br>
 _(별도의 N배송 신청 및 물류사 계약이 필요할 수 있음)_
 
 ### SKU 정보 구성
@@ -246,9 +357,17 @@ _(별도의 N배송 신청 및 물류사 계약이 필요할 수 있음)_
 <img width="800" alt="스마트스토어센터 SKU 기본정보 UI. 각 SKU ID, SKU 명, 바코드, 보관온도, 소비기환 관리여부, 로트번호 관리여부, 보관사이즈, SKU 유형 정보가 표현되어있는 스크린샷." src="https://github.com/user-attachments/assets/8050ebd4-1de5-4712-96eb-5dba2ce97fde" />
 
 ### SKU - 상품 연결 구성
-- 1개 SKU는 여러 판매 상품과 연결될 수 있음을 가정하여 설계하는 것을 권장
+- 1개 SKU는 여러 판매 상품과 연결할 수 있음을 가정하여 설계하여야 함
 - 주문당 출고수량을 설정하거나 설정된 값을 판매자가 확인할 수 있도록 설계하는 것을 권장
-<img width="800" alt="스마트스토어센터 SKU 연결상품 UI. 그리드 내 대상 SKU와 연결된 상품 정보로서 상품번호, 상품명, 주문당 출고수량, 판매상태, 풀필먼트 설정 등이 표현되어있는 스크린샷." src="https://github.com/user-attachments/assets/c4713c41-8b30-4b83-a444-eb5232ef6d3b" />
+<img width="800" alt="스마트스토어센터 SKU 연결상품 UI. 그리드 내 대상 SKU와 연결된 상품 정보로서 상품번호, 상품명, 주문당 출고수량, 판매상태, 풀필먼트 설정 등이 표현되어있는 스크린샷." src="https://github.com/user-attachments/assets/a50d6d7d-d0b3-4542-962c-af14cf0c0c41" />
+
+### SKU - 추가상품 연결 구성
+- 1개 SKU는 여러 추가상품과 연결할 수 있음을 가정하여 설계하여야 함
+<img width="800" alt="스마트스토어센터 SKU-추가상품 연결 관리 UI. 그리드 내 여러 추가상품이 하나에 SKU와 연결되어있음을 표현한 스크린샷." src="https://github.com/user-attachments/assets/f0b0c61e-2b7b-43d5-bfcf-4822cd19899d" />
+
+- 추가상품의 SKU 연결 상태(`skuStatusType` 필드)를 '재고연동 안함("DISABLED")' 설정 시 물류사 출고/발송이 불가하므로 판매자가 직접 추가상품 주문을 처리해야함을 고지하는 것을 권장
+    - 스마트스토어센터 예시: _"‘재고연동 안함’ 설정 시 물류사를 통한 출고/발송이 불가하므로 직접 발송처리해 주세요."_
+<img width="800" alt="스마트스토어센터 추가상품 관리 UI. 그리드 내 추가상품의 이름, 값, 부과 금액 등의 현재 정보를 표시하거나 설정할 수 있는 인터페이스가 있으며 그리드의 열 중 하나로 SKU 연결 열에 연결됨, 재고연동 안함, 나중에 하기 등 추가상품별 SKU 연결 상태 값이 표현되어있는 스크린샷." src="https://github.com/user-attachments/assets/9d6226c2-e8e7-42d4-a667-a569c18660a0" />
 
 ### SKU 연동 물류사 구성
 - 대상 SKU의 물류사 연동 상태를 표시하여 장시간 미연동 시 판매자가 추가 조치를 고려할 수 있도록 설계하는 것을 권장
@@ -259,4 +378,4 @@ _(별도의 N배송 신청 및 물류사 계약이 필요할 수 있음)_
 
 ----
 
-_(마지막 변경일: 2026년 3월 5일)_
+_(마지막 변경일: 2026년 11월 12일)_
